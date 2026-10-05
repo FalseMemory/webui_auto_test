@@ -1,0 +1,166 @@
+@import "tailwindcss";
+
+/* ---------- 主题变量：默认暗色，html[data-theme="light"] 切明亮 ---------- */
+:root,
+html[data-theme="dark"] {
+  --c-bg: #0b1220;
+  --c-surface: #111a2e;
+  --c-soft: #16203a;
+  --c-soft2: #1b2745;
+  --c-line: #24314f;
+  --c-fg: #e7eef9;
+  --c-sub: #b6c2d9;
+  --c-mid: #8c9ab3;
+  --c-mute: #667592;
+  --c-primary: #3b82f6;
+  --c-primary-soft: #1c2e57;
+  --c-ok: #34d399;
+  --c-warn: #fbbf24;
+  --c-bad: #f87171;
+  --c-chart-blue: #3b82f6;
+  --c-chart-red: #f87171;
+  --c-chart-amber: #fbbf24;
+  --c-info: #a78bfa;
+  --c-hover: #1a2540;
+  --c-overlay: rgba(2, 6, 18, 0.62);
+}
+
+html[data-theme="light"] {
+  --c-bg: #f8fafc;
+  --c-surface: #ffffff;
+  --c-soft: #f8fafc;
+  --c-soft2: #f1f5f9;
+  --c-line: #e2e8f0;
+  --c-fg: #0f172a;
+  --c-sub: #475569;
+  --c-mid: #64748b;
+  --c-mute: #94a3b8;
+  --c-primary: #2563eb;
+  --c-primary-soft: #eff6ff;
+  --c-ok: #059669;
+  --c-warn: #d97706;
+  --c-bad: #dc2626;
+  --c-chart-blue: #bfdbfe;
+  --c-chart-red: #f09595;
+  --c-chart-amber: #ef9f27;
+  --c-info: #7c3aed;
+  --c-hover: #f1f5f9;
+  --c-overlay: rgba(15, 23, 42, 0.4);
+}
+
+/* 语义色接入 Tailwind 工具类（bg-surface / text-fg / border-line ...） */
+@theme inline {
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-soft: var(--c-soft);
+  --color-soft2: var(--c-soft2);
+  --color-line: var(--c-line);
+  --color-fg: var(--c-fg);
+  --color-sub: var(--c-sub);
+  --color-mid: var(--c-mid);
+  --color-mute: var(--c-mute);
+  --color-primary: var(--c-primary);
+  --color-primarysoft: var(--c-primary-soft);
+  --color-ok: var(--c-ok);
+  --color-warn: var(--c-warn);
+  --color-bad: var(--c-bad);
+  --color-chartblue: var(--c-chart-blue);
+  --color-chartred: var(--c-chart-red);
+  --color-chartamber: var(--c-chart-amber);
+  --color-info: var(--c-info);
+  --color-hover: var(--c-hover);
+}
+
+/* 全局字号调大（rem 基准 16px → 18px，全站文本整体放大） */
+html {
+  font-size: 18px;
+}
+
+body {
+  margin: 0;
+  background: var(--c-bg);
+  color: var(--c-fg);
+  font-family:
+    "Noto Sans SC",
+    -apple-system,
+    "Segoe UI",
+    "Microsoft YaHei",
+    sans-serif;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+/* ---------- 组件类（语义变量，双主题自适应） ---------- */
+
+.card {
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-radius: 14px;
+}
+
+.btn,
+.btn-primary,
+.btn-success,
+.btn-danger,
+.btn-outline {
+  @apply inline-flex items-center gap-2 h-9 px-3 rounded-lg text-sm font-medium cursor-pointer select-none;
+}
+
+.btn-primary {
+  background: var(--c-primary);
+  @apply text-white;
+}
+.btn-primary:hover {
+  filter: brightness(1.12);
+}
+
+.btn-success {
+  background: var(--c-ok);
+  @apply text-white hover:brightness-110;
+}
+.btn-danger {
+  background: var(--c-bad);
+  @apply text-white hover:brightness-110;
+}
+.btn-outline {
+  background: var(--c-surface);
+  color: var(--c-sub);
+  border: 1px solid var(--c-line);
+}
+.btn-outline:hover {
+  background: var(--c-hover);
+}
+
+.input {
+  @apply h-11 w-full px-3 rounded-lg text-sm outline-none;
+  background: var(--c-soft);
+  border: 1px solid var(--c-line);
+  color: var(--c-fg);
+}
+.input::placeholder {
+  color: var(--c-mute);
+}
+.input:focus {
+  border-color: var(--c-primary);
+}
+
+select.input option {
+  background: var(--c-surface);
+  color: var(--c-fg);
+}
+
+.tag {
+  @apply inline-flex items-center px-2 py-1 rounded-md text-xs;
+  background: var(--c-soft2);
+  color: var(--c-mid);
+}
+
+.th {
+  @apply text-left text-xs font-medium;
+  color: var(--c-mid);
+}
+.td {
+  @apply text-sm;
+  color: var(--c-fg);
+}
