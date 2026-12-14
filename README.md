@@ -1,4 +1,8 @@
-# WebUI Auto Test Runtime（M2）
+# WebUI Auto Test · 内网试用版
+
+Windows x64 离线包包含 wheel 和无头 Chromium，另需本机 Git 和 CPython 3.13 x64。在全新解压目录执行 `py -3.13 offline.py`，自动创建虚拟环境、检查依赖并运行全套合成测试。每次打开 PowerShell 后在解压目录设置 `$env:PLAYWRIGHT_BROWSERS_PATH = (Resolve-Path .\.browsers).Path`，用 `.\.venv\Scripts\python.exe` 执行以下 Python 命令。源码仓库不包含这些二进制文件，联网安装见下文。
+
+Agent 入口见 [SKILL.md](SKILL.md)。宿主需能读写本地文件、运行命令，页面观察需要宿主浏览器。CLI 不连接模型。运行 `python workflow.py doctor` 检查浏览器与依赖。验证命令为 `python -m pytest -q test_runtime.py test_catalog.py test_workflow.py`。
 
 ## M2：用独立 Git 项目管理评审和回归
 

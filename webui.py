@@ -235,7 +235,7 @@ def main():
     if batch:
         print(json.dumps({'batch': batch}), flush=True)
     if action == 'work':
-        history = {r['id'] for r in status(root)}
+        history = {r['id'] for r in status(root) if r['state'] != 'queued'}
     if action in ('work', 'run'):
         with ThreadPoolExecutor(settings(root)['workers']) as pool:
             list(pool.map(lambda _: drain(root, batch), range(settings(root)['workers'])))

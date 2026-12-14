@@ -116,7 +116,8 @@ def load(root, suite, ref):
             state = 'approved' if (review['key'] == key and review['digest'] == digest
                                    and review['decision'] == 'approved') else 'stale'
         spec = dict(script='test_case.py', shared=case['shared'], exclusive=case['exclusive'],
-                    key=key, suite=suite, revision=rev, review_status=state, digest=digest, review=review)
+                    key=key, suite=suite, revision=rev, review_status=state, digest=digest, review=review,
+                    title=case['title'], source_hash=case.get('source_hash'), aw=case['aw'])
         result.append((spec, source))
     return result
 
