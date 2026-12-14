@@ -77,7 +77,9 @@ python webui.py release ./my-test-project --job <job-id> --confirmed-stopped-and
 ```
 
 - `submit` 创建任务批次并排队。
-- `work` 消费已排队任务，适合多个终端会话共同使用。
+- `work` 只汇报本次进程实际领取的任务。空数组表示未领取任务。等待配额超时且仍有排队任务时，stderr 返回 `queue_wait_timeout` 并以 1 退出。使用 `status` 核对全局结果。
+- `held` 原因在任务 `spec` 解码后的 `hold_reason` 字段和报告中。检查快照、pytest 日志和进程状态后再决定如何处理。旧记录可能没有此字段。
+- `python workflow.py doctor` 分项检查 Git、依赖和 Chromium。失败时退出码为 2，查看 JSON 中 `errors` 里的错误类型和提示。
 - `run` 创建新批次并执行该批次，不领取其他批次的任务。
 - `status` 输出任务状态 JSON。
 - `cancel` 取消排队任务，或请求停止运行中的任务。

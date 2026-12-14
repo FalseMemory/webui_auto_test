@@ -140,8 +140,11 @@ def outcome(folder, code):
 def execute(root, job):
     folder = root / 'runs' / job['batch'] / job['id']
     script = json.loads(job['spec'])['script']
+    job['stage'] = 'snapshot'
     if hashlib.sha256((folder / script).read_bytes()).hexdigest() != job['digest']:
+        job['reason'] = 'snapshot_mismatch'
         return 'held'
+    job['stage'] = 'launch'
     cmd = [sys.executable, '-m', 'pytest', '-q', '--confcutdir=.', '--junitxml=junit.xml',
            '--screenshot=only-on-failure', '--output=evidence', script]
     env = dict(os.environ, WEBUI_ACCOUNT=job['account'], WEBUI_JOB=job['id'], PYTEST_ADDOPTS='')
@@ -151,11 +154,17 @@ def execute(root, job):
         try:
             while True:
                 try:
-                    return outcome(folder, proc.wait(timeout=0.5))
+                    code = proc.wait(timeout=0.5)
+                    job['stage'] = 'junit'
+                    state = outcome(folder, code)
+                    if state == 'held':
+                        job['reason'] = f'pytest_exit_{code}' if code not in (0, 1) else 'junit_error'
+                    return state
                 except subprocess.TimeoutExpired:
                     with db(root) as con:
                         cancel = con.execute('SELECT cancel FROM jobs WHERE id=?', (job['id'],)).fetchone()[0]
                     if cancel or time.monotonic() >= deadline:
+                        job['reason'] = 'cancel_requested' if cancel else 'timeout'
                         return 'held'
         finally:
             if proc.poll() is None:
@@ -164,23 +173,32 @@ def execute(root, job):
 
 
 def drain(root, batch=None):
+    owned = set()
     deadline = time.monotonic() + 120
     while True:
         job = claim(root, batch)
         if not job:
-            pending = status(root, batch)
-            if not any(r['state'] == 'queued' for r in pending) or time.monotonic() >= deadline:
-                return
+            with db(root) as con:
+                pending = con.execute("SELECT 1 FROM jobs WHERE state='queued' AND (? IS NULL OR batch=?) LIMIT 1",
+                                      (batch, batch)).fetchone()
+            if not pending or time.monotonic() >= deadline:
+                return owned, bool(pending)
             time.sleep(0.25)
             continue
-        deadline = time.monotonic() + 120
+        owned.add(job['id'])
         state = 'held'
         try:
             state = execute(root, job)
+        except (OSError, ET.ParseError, subprocess.SubprocessError) as exc:
+            job['reason'] = job.get('stage', 'execute') + '_' + type(exc).__name__
         finally:
+            spec = json.loads(job['spec'])
+            if state == 'held':
+                spec['hold_reason'] = job.get('reason', 'execution_interrupted')
             with db(root) as con:
-                con.execute("UPDATE jobs SET state=?,ended=? WHERE id=? AND state='running'",
-                            (state, time.time(), job['id']))
+                con.execute("UPDATE jobs SET state=?,ended=?,spec=? WHERE id=? AND state='running'",
+                            (state, time.time(), json.dumps(spec), job['id']))
+        deadline = time.monotonic() + 120
 
 
 def status(root, batch=None):
@@ -234,14 +252,18 @@ def main():
     batch = submit(root, args.suite, args.revision or 'HEAD') if action in ('submit', 'run') else None
     if batch:
         print(json.dumps({'batch': batch}), flush=True)
-    if action == 'work':
-        history = {r['id'] for r in status(root) if r['state'] != 'queued'}
     if action in ('work', 'run'):
-        with ThreadPoolExecutor(settings(root)['workers']) as pool:
-            list(pool.map(lambda _: drain(root, batch), range(settings(root)['workers'])))
+        workers = settings(root)['workers']
+        with ThreadPoolExecutor(workers) as pool:
+            results = list(pool.map(lambda _: drain(root, batch), range(workers)))
     rows = status(root, batch)
     if action == 'work':
-        rows = [r for r in rows if r['id'] not in history]
+        owned = set().union(*(ids for ids, _ in results))
+        if any(timeout for _, timeout in results) and any(r['state'] == 'queued' for r in rows):
+            print(json.dumps([r for r in rows if r['id'] in owned], indent=2))
+            print(json.dumps({'error': 'queue_wait_timeout'}), file=sys.stderr)
+            return 1
+        rows = [r for r in rows if r['id'] in owned]
     print(json.dumps(rows, indent=2))
     return int(action in ('work', 'run') and any(r['state'] != 'passed' for r in rows))
 

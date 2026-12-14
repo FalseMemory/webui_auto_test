@@ -53,6 +53,20 @@ def test_diagnosis(tmp_path):
     assert '核对' in workflow.diagnosis(tmp_path, 'held')
 
 
+def test_doctor_multiple_errors(monkeypatch, capsys):
+    def broken(*args, **kwargs):
+        raise OSError('private-path')
+    monkeypatch.setattr(workflow, 'browser_version', broken)
+    monkeypatch.setattr(workflow, 'dependency_check', broken)
+    monkeypatch.setattr(sys, 'argv', ['workflow', 'doctor'])
+    with pytest.raises(SystemExit) as exc:
+        workflow.main()
+    assert exc.value.code == 2
+    output = capsys.readouterr().out
+    assert 'private-path' not in output
+    assert set(json.loads(output)['errors']) == {'dependencies', 'chromium'}
+
+
 def test_queued_failure_exit(tmp_path, monkeypatch):
     webui.init(tmp_path)
     webui.submit(tmp_path)

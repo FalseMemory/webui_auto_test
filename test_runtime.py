@@ -28,6 +28,38 @@ def test_parallel_browsers(project):
         assert row['state'] == 'passed'
 
 
+def test_work_only_reports_claimed_jobs(project, monkeypatch, capsys):
+    cfg = w.settings(project)
+    cfg['workers'] = 1
+    (project / 'suite.json').write_text(json.dumps(cfg))
+    first = w.submit(project)
+    second = w.submit(project)
+
+    def finish(root, job):
+        assert job['batch'] == first
+        other = subprocess.run([sys.executable, str(Path(w.__file__).resolve()), 'status', str(root)],
+                               capture_output=True, check=True)
+        assert len(json.loads(other.stdout)) == 2
+        with w.db(root) as con:
+            con.execute("UPDATE jobs SET state='failed',owner=999 WHERE batch=?", (second,))
+        return 'passed'
+
+    monkeypatch.setattr(w, 'execute', finish)
+    monkeypatch.setattr(sys, 'argv', ['webui', 'work', str(project)])
+    assert w.main() == 0
+    assert [row['batch'] for row in json.loads(capsys.readouterr().out)] == [first]
+
+
+def test_missing_snapshot_is_held(project):
+    batch = w.submit(project)
+    row, = w.status(project, batch)
+    (project / 'runs' / batch / row['id'] / 'test_demo.py').unlink()
+    w.drain(project, batch)
+    result, = w.status(project, batch)
+    assert result['state'] == 'held'
+    assert json.loads(result['spec'])['hold_reason'] == 'snapshot_FileNotFoundError'
+
+
 def test_lock(project):
     first = w.submit(project)
     cfg = w.settings(project)
@@ -101,11 +133,7 @@ def test_work_exit_code_ignores_completed_history(project, monkeypatch):
         con.execute("INSERT INTO jobs(id,batch,spec,digest,state) VALUES('old','old-batch','{}','x','failed')")
     w.submit(project)
 
-    def finish_current(root, selected_batch=None):
-        with w.db(root) as con:
-            con.execute("UPDATE jobs SET state='passed' WHERE state='queued'")
-
-    monkeypatch.setattr(w, 'drain', finish_current)
+    monkeypatch.setattr(w, 'execute', lambda root, job: 'passed')
     monkeypatch.setattr(sys, 'argv', ['webui', 'work', str(project)])
     assert w.main() == 0
     assert w.status(project)[0]['state'] == 'failed'

@@ -120,7 +120,8 @@ def report(root, batch):
         spec = json.loads(row['spec'])
         path = root / 'runs' / batch / row['id']
         jobs.append(dict(case=spec.get('key', spec['script']), revision=spec.get('revision'),
-                         state=row['state'], finding=diagnosis(path, row['state']), evidence=row['id']))
+                         state=row['state'], finding=diagnosis(path, row['state']) +
+                         (' / ' + spec['hold_reason'] if spec.get('hold_reason') else ''), evidence=row['id']))
     stats = Counter(j['state'] for j in jobs)
     page = '''<!doctype html><html lang="zh"><meta charset="utf-8"><title>批次回归报告</title>
 <style>body{max-width:980px;margin:6vh auto;padding:24px;font:16px/1.7 system-ui;background:#f4f7fc;color:#16273d}
@@ -139,15 +140,48 @@ article{background:white;border-radius:14px;padding:20px;margin:14px 0;overflow-
     return dict(html=str(target), counts=stats)
 
 
-def doctor():
+def browser_version():
     from playwright.sync_api import sync_playwright
-    git = subprocess.check_output(['git', '--version']).decode().strip()
-    subprocess.run([sys.executable, '-m', 'pip', 'check'], check=True, stdout=subprocess.PIPE)
     with sync_playwright() as driver:
-        browser = driver.chromium.launch()
-        version = browser.version
-        browser.close()
-    return dict(python=sys.version.split()[0], git=git, chromium=version)
+        browser = driver.chromium.launch(timeout=15000)
+        try:
+            return browser.version
+        finally:
+            browser.close()
+
+
+def dependency_check():
+    from importlib.metadata import version
+    subprocess.run([sys.executable, '-m', 'pip', 'check'], check=True, capture_output=True, timeout=30)
+    packages = {}
+    for line in Path(__file__).with_name('requirements.txt').read_text(encoding='utf8').splitlines():
+        if not line.strip() or line.startswith('#'):
+            continue
+        name, expected = line.strip().split('==')
+        packages[name] = version(name)
+        if packages[name] != expected:
+            raise ValueError('Package version mismatch')
+    return packages
+
+
+def doctor():
+    checks = {
+        'git': (lambda: subprocess.check_output(['git', '--version'], stderr=subprocess.PIPE,
+                                                timeout=10).decode().strip(), 'Check Git on PATH'),
+        'dependencies': (dependency_check, 'Check the virtual environment and requirements.txt'),
+        'chromium': (browser_version, 'Check PLAYWRIGHT_BROWSERS_PATH and browser launch permissions'),
+    }
+    result = dict(python=sys.version.split()[0], errors={})
+    if sys.version_info < (3, 11):
+        result['errors']['python'] = {'hint': 'Use Python 3.11 or newer'}
+    for key, (probe, hint) in checks.items():
+        try:
+            result[key] = probe()
+        except Exception as exc:
+            # A failed probe must not hide other failures or expose local paths.
+            result['errors'][key] = dict(kind=type(exc).__name__, hint=hint)
+    result['ok'] = not result['errors']
+    return result
 
 
 def main():
@@ -163,7 +197,10 @@ def main():
             command.add_argument(field, type=kind)
     args = vars(parser.parse_args())
     func = args.pop('func')
-    print(json.dumps(func(**args)))
+    result = func(**args)
+    print(json.dumps(result))
+    if func == doctor and not result['ok']:
+        sys.exit(2)
 
 
 if __name__ == '__main__':
