@@ -6,9 +6,35 @@ import sys
 import pytest
 
 import catalog
+import knowledge
 from test_catalog import commit
 import webui
 import workflow
+
+
+def test_knowledge_layout(tmp_path):
+    paths = knowledge.initialize(tmp_path)
+    assert set(paths) == {f'K{i:02}' for i in range(1, 22)}
+    base = tmp_path / 'knowledge'
+    original = base / paths['K01']
+    note = original / 'note.md'
+    note.write_text('sample')
+    moved = base / '测试模型知识' / '内部分类'
+    original.rename(moved)
+    assert knowledge.initialize(tmp_path)['K01'] == '测试模型知识/内部分类'
+    assert not original.exists() and (moved / note.name).read_text() == 'sample'
+    shutil.copytree(moved, original)
+    with pytest.raises(ValueError, match='duplicate'):
+        knowledge.inspect_tree(base)
+
+
+def test_preserve_legacy_knowledge(tmp_path):
+    base = tmp_path / 'knowledge'
+    base.mkdir()
+    (base / 'old.md').touch()
+    with pytest.raises(ValueError):
+        knowledge.initialize(tmp_path)
+    assert list(base.iterdir()) == [base / 'old.md']
 
 
 def test_requirement_to_regression(tmp_path):

@@ -46,7 +46,7 @@ py -3 -m venv .venv
 | 交付物 | 维护者 | 内容与更新周期 |
 |---|---|---|
 | 插件材料 | 插件开发者 | SKILL.md、PLATFORM.md、接入指引。按宿主规范补注册清单、权限和工具映射。角色或流程变更时更新 |
-| 执行节点 | 平台运维 | webui.py、workflow.py、catalog.py、requirements.txt、三份测试文件及预装依赖。用同一提交构建，按镜像摘要或版本目录发布 |
+| 执行节点 | 平台运维 | webui.py、workflow.py、catalog.py、knowledge.py、requirements.txt、三份测试文件及预装依赖。用同一提交构建，按镜像摘要或版本目录发布 |
 | 业务资产 | 项目团队 | 内网 Git 保存 assets、reviews、suites、knowledge。回归传入包含审批记录的完整提交号 |
 | 本机状态及证据 | 执行节点与平台 | suite.json 保存非敏感资源配置，.runtime 保存 SQLite 和需求快照，runs 保存脚本和证据。按租户隔离、限制读取、设置保留期 |
 

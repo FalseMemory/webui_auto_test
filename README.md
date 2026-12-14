@@ -2,6 +2,12 @@
 
 **平台默认打开本地 Windows 工作目录**。建议框架独立安装 .venv，复用已有 Playwright 浏览器。首次安装、内源缺包及内网 Git 项目初始化见 [本地接入指南](PLATFORM.md)。云端节点可选。
 
+## 测试知识库
+
+在 Runtime 目录执行 `python knowledge.py init ../project`，为已有项目生成 `knowledge/`。四个一级目录固定，21 个二级目录是可调整的建议分类。非空知识库只校验，不覆盖或补建。旧库可先在空白项目目录生成模板，再按需合并。
+
+每个小类的 `_category.json` 保存稳定编号和收录范围。内网对齐时可整目录改名或跨大类移动，保留 K01 至 K21，按需修改 scope。执行 `python knowledge.py check ../project` 查看编号与实际路径。四个大类各保留至少一项。条目建议写明来源、适用版本、结论、关联资产和验证日期。代码留在 assets，原始证据留在 runs。只将脱敏知识提交到内网 Git，`python workflow.py search ../project 关键词` 检索已提交内容。
+
 ## Windows 单机试用
 
 Windows x64 离线包包含 wheel 和无头 Chromium，另需本机 Git 和 CPython 3.13 x64。在全新解压目录执行 `py -3.13 offline.py`，自动创建虚拟环境、检查依赖并运行全套合成测试。每次打开 PowerShell 后在解压目录设置 `$env:PLAYWRIGHT_BROWSERS_PATH = (Resolve-Path .\.browsers).Path`，用 `.\.venv\Scripts\python.exe` 执行以下 Python 命令。源码仓库不包含这些二进制文件，联网安装见下文。
