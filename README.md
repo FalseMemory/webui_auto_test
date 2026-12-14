@@ -1,4 +1,8 @@
-# WebUI Auto Test · 内网试用版
+# WebUI Auto Test · 内部平台接入
+
+**平台部署先读 [插件分发、依赖与验收](PLATFORM.md)**。Agent 在平台接收任务，测试由平台管理的执行节点运行。已有 CLI 和 Skill 指引可供适配。平台清单、调用协议、任务权限及产物回传需按实际宿主接入。以下 Windows 说明仅供独立试用或相同配置的节点验证。
+
+## Windows 单机试用
 
 Windows x64 离线包包含 wheel 和无头 Chromium，另需本机 Git 和 CPython 3.13 x64。在全新解压目录执行 `py -3.13 offline.py`，自动创建虚拟环境、检查依赖并运行全套合成测试。每次打开 PowerShell 后在解压目录设置 `$env:PLAYWRIGHT_BROWSERS_PATH = (Resolve-Path .\.browsers).Path`，用 `.\.venv\Scripts\python.exe` 执行以下 Python 命令。源码仓库不包含这些二进制文件，联网安装见下文。
 
