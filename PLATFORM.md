@@ -1,6 +1,26 @@
 # WebUI Auto Test 内部平台插件接入指南
 
-目标是在内部平台发起任务、运行浏览器、查看结果。用户电脑可关机。现有实现提供 Skill 指引和 Python CLI。平台专用清单、工具注册、远程服务、审批和证据上传均需按宿主适配。本文的接入设计不代表已通过平台验收。
+默认使用内部平台打开本地 Windows 文件夹。平台负责交互，Python 和浏览器在本机运行，任务期间保持电脑唤醒。云端执行可选。插件注册由宿主侧维护。
+
+## Windows 本地文件夹快速接入
+
+在平台打开工作目录，建议下设 `runtime`（框架及其 .venv）和 `project`（内网 Git 测试资产）。下面的 PowerShell 命令从 runtime 目录执行。已有 .venv 时先执行最后一行，检查通过即可直接使用。
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
+.\.venv\Scripts\python.exe workflow.py doctor
+```
+
+安装前确认 pip 仅配置了批准的内部源。内源缺包时，按目标 Windows 架构和 Python 小版本从内部制品库补齐直接依赖与传递依赖。将完整 wheel 集合放到 `wheels`，用以下命令替代上面的 pip 安装行。不要自动切换公网源或降低依赖版本。
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install --no-index --find-links=.\wheels --only-binary=:all: -r requirements.txt
+```
+
+默认复用当前用户已安装的 Playwright 浏览器。若使用项目内的 `.browsers` 缓存，在启动平台执行进程前配置 `PLAYWRIGHT_BROWSERS_PATH` 为缓存根目录的绝对路径。普通桌面浏览器安装不能保证 Playwright 可用。先检查 doctor 的 chromium 项，再决定是否需要补装匹配版本。
+
+所有会话使用相同的项目绝对路径和同一个 `.runtime/state.db`。内网 Git 同步资产和评审记录。新克隆的资产库可在根目录执行 `..\runtime\.venv\Scripts\python.exe ..\runtime\webui.py init .` 初始化本机状态，检查生成的 suite.json 并替换示例账号配置。不要提交本地配置、浏览器、.venv、.runtime 和 runs。云端与本机不能共用同一组独占资源，除非另有统一调度。
 
 ## 1. 先确定执行位置
 
@@ -77,9 +97,9 @@ export PLAYWRIGHT_BROWSERS_PATH="$PWD/browsers"
 
 ## 5. 平台验收和回滚
 
-- 在平台执行节点运行 doctor 和全套测试。记录节点类型、依赖版本、返回码和批次，确认没有使用个人电脑。
+- 在平台执行节点运行 doctor 和全套测试。记录节点类型、依赖版本、返回码和批次，确认实际执行位置与平台选定的本地或云端环境一致。
 - 使用全新测试目录执行 `python webui.py init P` 和 `python webui.py run P`，确认合成页面通过，核对 JUnit、日志、截图和报告访问权限。此步骤只验证基础执行。
 - 使用 README 中的独立资产项目验证提交前拦截、已批准版本回放、两个会话的配额和账号隔离。另测平台取消、请求重复、节点重启后的状态查询和越权读取拒绝。
 - 升级时先停接新任务，等待执行结束并核对未释放资源。记录旧插件、节点镜像和资产提交，保留状态和证据。回滚前确认数据库格式兼容，再将新任务切回旧版本。
 
-接入前向平台负责人确认插件入口格式、可用工具协议、节点系统与架构、镜像权限、制品源、任务时限、卷生命周期及报告回传方式。仅需能力描述，无需提供内网地址和凭据。
+切换云端时再确认节点系统与架构、镜像权限、制品源、任务时限、卷生命周期及报告回传方式。
