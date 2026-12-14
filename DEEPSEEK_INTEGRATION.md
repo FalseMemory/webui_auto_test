@@ -2,6 +2,8 @@
 
 这份说明面向负责安装和接入本项目的 DeepSeek Agent。
 
+**当前版本 M2**：下方 M1 流程保留用于安装冒烟。正式资产项目需安装 Git，按 [README](README.md) 的 M2 示例操作，禁止自动代替用户批准。先读取指定提交及 `validate-assets` 输出，展示用例步骤、预期、资源、依赖实现和 digest；用户明确批准后才可逐条 `approve-case`。提交 reviews 后重新校验，按包含评审记录的完整提交号执行 `run --suite regression --revision ...`。校验命令成功并不代表所有用例已批准。未提交的内容不会生效。`run` 的标准输出先是 batch 对象，之后是任务数组，分别解析；`spec` 还需一次 JSON 解码。安装验收在 Runtime 仓库运行 `python -m pytest -q test_runtime.py test_catalog.py`，无需使用真实业务材料。
+
 ## 1. 项目定位
 
 `webui_auto_test` 是一个单机 WebUI 自动化测试 Runtime，当前版本为 M1。

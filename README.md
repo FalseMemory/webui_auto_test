@@ -1,4 +1,35 @@
-# WebUI Auto Test Runtime（M1）
+# WebUI Auto Test Runtime（M2）
+
+## M2：用独立 Git 项目管理评审和回归
+
+安装下方依赖并配置 Git 提交身份后，从 Runtime 仓库运行。示例使用新目录，本地合成页面无需账号密码。
+
+```bash
+python webui.py init-assets ../demo-assets
+git -C ../demo-assets init
+git -C ../demo-assets add assets suites .gitignore
+git -C ../demo-assets commit -m "Add form cases"
+python webui.py validate-assets ../demo-assets --suite regression
+```
+
+人工检查该提交的用例与实现。逐条用对应的 key、评审人和完整 digest 替换示例参数，执行批准命令。两例都批准后再提交 reviews。
+
+```bash
+python webui.py approve-case ../demo-assets --case FORM-001-v1 --reviewer REVIEWER --digest DIGEST_1
+python webui.py approve-case ../demo-assets --case FORM-002-v1 --reviewer REVIEWER --digest DIGEST_2
+git -C ../demo-assets add reviews
+git -C ../demo-assets commit -m "Review form cases"
+python webui.py validate-assets ../demo-assets --suite regression
+python webui.py run ../demo-assets --suite smoke
+python webui.py run ../demo-assets --suite regression --revision FULL_COMMIT_ID
+```
+
+- `FULL_COMMIT_ID` 替换为包含评审记录的完整提交号。默认读取 HEAD，**未提交的更改不参与校验或执行**。`submit` 同样支持指定套件和提交。
+- `suites/*.json` 列出用例版本。按用例 JSON 中的顺序将 pages、aw、flows、scripts 拼成单个 Python 快照，使用同一命名空间，避免重名；通过 `CASE` 读取用例。不要从工作区动态导入依赖。
+- 校验输出 `draft`、`approved` 或 `stale`。任一项未批准，整套拒绝入队。依赖或预期变动后为受影响的用例复制新版本，修改文件名、version 和套件引用，提交再评审。保留旧记录。
+- `status` 的 `spec` 为 JSON 字符串，包含用例、提交和评审信息。Git 固定声明的资产，不固定本机 suite.json、Python 环境、目标部署或业务数据。只运行可信提交，评审人字段不是身份认证，团队需保护评审记录和分支。
+
+## M1 兼容模式
 
 面向单机多会话的 Python WebUI 自动化测试 Runtime。Agent 可负责探索、生成和分析测试资产，Runtime 负责脚本快照、并发调度、账号租约、资源互斥和结果留存。M1 当前只执行经过审阅的本地 pytest 脚本。
 

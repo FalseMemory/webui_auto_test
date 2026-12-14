@@ -1,5 +1,6 @@
 """Single-host pytest runner. Only run trusted, reviewed Python scripts."""
 import argparse
+import catalog
 import hashlib
 import json
 import os
@@ -67,17 +68,31 @@ def settings(root):
     return cfg
 
 
-def submit(root):
-    cfg = settings(root)
-    batch = uuid.uuid4().hex
-    rows = []
+def legacy_cases(root, cfg):
     for case in cfg['cases']:
         script = case['script']
         if not re.fullmatch(r'test_[a-zA-Z0-9_]+\.py', script) or (root / script).is_symlink():
             raise ValueError('Expected local test_NAME.py')
         if set(case) != {'script', 'shared', 'exclusive'} or not all(names(case[k]) for k in ('shared', 'exclusive')):
             raise ValueError('Declare shared and exclusive resource lists')
-        source = (root / script).read_bytes()
+        yield case, (root / script).read_bytes()
+
+
+def submit(root, suite=None, revision='HEAD'):
+    cfg = settings(root)
+    if suite is None and (root / 'suites').is_dir():
+        raise ValueError('Asset projects require an explicit --suite')
+    if suite is not None:
+        entries = catalog.load(root, suite, revision)
+        blocked = [s['key'] for s, _ in entries if s['review_status'] != 'approved']
+        if blocked:
+            raise ValueError('Unapproved cases: ' + ', '.join(blocked))
+    else:
+        entries = legacy_cases(root, cfg)
+    batch = uuid.uuid4().hex
+    rows = []
+    for case, source in entries:
+        script = case['script']
         job = uuid.uuid4().hex
         folder = root / 'runs' / batch / job
         folder.mkdir(parents=True)
@@ -175,15 +190,36 @@ def status(root, batch=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['init', 'submit', 'work', 'run', 'status', 'cancel', 'release'])
+    parser.add_argument('command', choices=['init', 'submit', 'work', 'run', 'status', 'cancel', 'release',
+                                            'init-assets', 'validate-assets', 'approve-case'])
+    parser.add_argument('--suite')
+    parser.add_argument('--revision')
+    parser.add_argument('--case')
+    parser.add_argument('--reviewer')
+    parser.add_argument('--digest')
     parser.add_argument('project', type=Path)
     parser.add_argument('--job', help='Job ID for cancel or release')
     parser.add_argument('--confirmed-stopped-and-clean', action='store_true')
     args = parser.parse_args()
     root = args.project.resolve()
     action = args.command
-    if action == 'init':
+    if args.revision is not None and not args.suite:
+        parser.error('--revision requires --suite')
+    if args.suite is not None and action not in ('submit', 'run', 'validate-assets', 'approve-case'):
+        parser.error('Unsupported --suite for this command')
+    if action in ('init', 'init-assets'):
+        if action == 'init-assets':
+            if root.exists() and any(root.iterdir()):
+                parser.error('Use an empty directory for the sample assets')
+            catalog.seed(root)
         init(root)
+        return 0
+    if action in ('validate-assets', 'approve-case'):
+        entries = catalog.load(root, args.suite or 'regression', args.revision or 'HEAD')
+        if action == 'approve-case':
+            print(json.dumps(catalog.approve(root, entries, args.case, args.reviewer, args.digest)))
+        else:
+            print(json.dumps([spec for spec, _ in entries], indent=2))
         return 0
     if action in ('cancel', 'release'):
         with db(root) as con:
@@ -195,7 +231,7 @@ def main():
                 parser.error('Verify owner and children stopped and data reconciled before manual release')
             if not changed.rowcount:
                 parser.error('No matching job in eligible state')
-    batch = submit(root) if action in ('submit', 'run') else None
+    batch = submit(root, args.suite, args.revision or 'HEAD') if action in ('submit', 'run') else None
     if batch:
         print(json.dumps({'batch': batch}), flush=True)
     if action == 'work':
