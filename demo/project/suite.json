@@ -1,0 +1,5 @@
+{
+  "workers": 2,
+  "accounts": ["林夏", "周远"],
+  "timeout": 120
+}

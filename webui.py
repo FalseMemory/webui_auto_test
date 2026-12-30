@@ -60,8 +60,11 @@ def names(values):
 
 def settings(root):
     cfg = json.loads((root / 'suite.json').read_text(encoding='utf8'))
-    if not names(cfg['accounts']) or not cfg['accounts'] or not cfg['cases']:
-        raise ValueError('Empty or invalid accounts/cases')
+    if not names(cfg['accounts']) or not cfg['accounts']:
+        raise ValueError('Empty or invalid accounts')
+    # 资产项目（存在 suites/）的用例由套件文件声明，suite.json 只需给出并发与账号配置。
+    if not cfg.get('cases') and not (root / 'suites').is_dir():
+        raise ValueError('Empty or invalid cases')
     for key, upper in [('workers', 16), ('timeout', 86400)]:
         if type(cfg[key]) is not int or not 1 <= cfg[key] <= upper:
             raise ValueError(key)

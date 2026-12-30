@@ -1,0 +1,23 @@
+{
+  "case_id": "EXP-001",
+  "version": 1,
+  "title": "300 元常规报销提交后进入待审批",
+  "expected": "列表新增一条待审批记录，不出现「需总监审批」标记",
+  "steps": [
+    "申请人填当前账号，金额 300，事由「上海出差 · 高铁票」",
+    "点击提交报销单",
+    "核对列表记录、状态与审批标记"
+  ],
+  "source": "REQUIREMENTS.md",
+  "input": "300",
+  "amount": 300,
+  "reason": "上海出差 · 高铁票",
+  "valid": true,
+  "needs_director": false,
+  "pages": ["expense"],
+  "aw": ["expense"],
+  "flows": ["expense"],
+  "script": "check_submit",
+  "shared": ["expense-form"],
+  "exclusive": []
+}

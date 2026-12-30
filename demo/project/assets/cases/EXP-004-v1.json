@@ -1,0 +1,23 @@
+{
+  "case_id": "EXP-004",
+  "version": 1,
+  "title": "金额 5000.01 元触发总监审批",
+  "expected": "出现「需总监审批」标记",
+  "steps": [
+    "申请人填当前账号，金额 5000.01",
+    "点击提交报销单",
+    "核对列表中出现了「需总监审批」标记"
+  ],
+  "source": "REQUIREMENTS.md",
+  "input": "5000.01",
+  "amount": 5000.01,
+  "reason": "边界值 5000.01",
+  "valid": true,
+  "needs_director": true,
+  "pages": ["expense"],
+  "aw": ["expense"],
+  "flows": ["expense"],
+  "script": "check_submit",
+  "shared": ["expense-form"],
+  "exclusive": []
+}

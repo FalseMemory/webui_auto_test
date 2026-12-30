@@ -1,6 +1,7 @@
 """Local agent adapter. No external model or network required."""
 import argparse
 from collections import Counter
+from datetime import datetime
 import hashlib
 from html import escape
 import json
@@ -109,6 +110,40 @@ def diagnosis(folder, state):
     return '待分析'
 
 
+STATE_LABELS = {'passed': '通过', 'failed': '失败', 'held': '阻塞', 'skipped': '跳过',
+                'interrupted': '中断', 'cancelled': '取消'}
+
+REPORT_CSS = '''
+:root{--ink:#16273d;--muted:#64748b;--line:#e2e8f0;--bg:#f3f5f9;--ok:#0f766e;--bad:#b91c1c;--warn:#b45309}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:44px 20px 64px}
+.eyebrow{font-size:12px;letter-spacing:.16em;color:var(--muted)}
+h1{font-size:28px;margin:6px 0 8px}
+.meta{color:var(--muted);font-size:13px;margin:0 0 22px;word-break:break-all}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em}
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 26px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 18px;min-width:96px}
+.stat b{display:block;font-size:24px;line-height:1.25}
+.stat span{font-size:12px;color:var(--muted)}
+.stat.passed b{color:var(--ok)}.stat.failed b{color:var(--bad)}.stat.held b{color:var(--warn)}
+.case{background:#fff;border:1px solid var(--line);border-left:4px solid #94a3b8;border-radius:12px;padding:16px 20px;margin:12px 0}
+.case.passed{border-left-color:var(--ok)}.case.failed{border-left-color:var(--bad)}.case.held{border-left-color:var(--warn)}
+.head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.badge{font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;background:#e2e8f0;color:#475569}
+.badge.passed{background:#d9f2ee;color:var(--ok)}.badge.failed{background:#fee2e2;color:var(--bad)}.badge.held{background:#fef3c7;color:var(--warn)}
+.head strong{font-size:15px}
+.key{color:var(--muted);margin-left:auto}
+.finding{margin:8px 0 4px;font-size:14px}
+.facts{margin:0;color:var(--muted);font-size:12px}
+.facts a{color:#1d4ed8;text-decoration:none}
+.shot{display:block;width:100%;max-height:320px;object-fit:cover;object-position:top;border:1px solid var(--line);border-radius:8px;margin-top:12px}
+details{margin-top:10px;font-size:13px}
+summary{cursor:pointer;color:var(--muted)}
+pre{background:#0f172a;color:#e2e8f0;padding:12px 14px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.5}
+'''
+
+
 def report(root, batch):
     if not re.fullmatch('[a-f0-9]{32}', batch):
         raise ValueError('Invalid batch')
@@ -119,24 +154,52 @@ def report(root, batch):
     for row in rows:
         spec = json.loads(row['spec'])
         path = root / 'runs' / batch / row['id']
-        jobs.append(dict(case=spec.get('key', spec['script']), revision=spec.get('revision'),
-                         state=row['state'], finding=diagnosis(path, row['state']) +
-                         (' / ' + spec['hold_reason'] if spec.get('hold_reason') else ''), evidence=row['id']))
+        shots = sorted(p.relative_to(path).as_posix() for p in path.rglob('*.png')) if path.is_dir() else []
+        log = path / 'pytest.log'
+        tail = ''
+        if log.is_file():
+            lines = log.read_text(encoding='utf-8', errors='replace').splitlines()
+            tail = '\n'.join(lines[-25:])
+        seconds = '—'
+        if row['started'] and row['ended']:
+            seconds = f'{row["ended"] - row["started"]:.1f}s'
+        jobs.append(dict(
+            case=spec.get('key', spec['script']), title=spec.get('title') or spec['script'],
+            revision=spec.get('revision'), state=row['state'], seconds=seconds,
+            account=row['account'] or '—', evidence=row['id'], shots=shots, log=tail,
+            finding=diagnosis(path, row['state']) +
+            (' / ' + spec['hold_reason'] if spec.get('hold_reason') else '')))
     stats = Counter(j['state'] for j in jobs)
-    page = '''<!doctype html><html lang="zh"><meta charset="utf-8"><title>批次回归报告</title>
-<style>body{max-width:980px;margin:6vh auto;padding:24px;font:16px/1.7 system-ui;background:#f4f7fc;color:#16273d}
-article{background:white;border-radius:14px;padding:20px;margin:14px 0;overflow-wrap:anywhere}small{color:#54667d}b{color:#086c62}a{color:#145cb4}</style>
-<small>WEBUI / TEST RUN</small><h1>批次回归报告</h1>'''
-    page += f'<small>{batch}</small><h2>通过 {stats["passed"]} / {len(jobs)}</h2>'
+    revision = next((j['revision'] for j in jobs if j['revision']), None)
+    cards = []
     for job in jobs:
-        page += ('<article><strong>' + escape(job['case']) + '</strong> · ' + escape(job['state'])
-                 + '<br>' + escape(job['finding']) + '<br><small>Git ' + escape(job['revision'] or '未固定')
-                 + '</small><br><a href="' + job['evidence'] + '/">查看本机证据</a></article>')
+        state, label = escape(job['state']), escape(STATE_LABELS.get(job['state'], job['state']))
+        shots = ''.join(f'<img class="shot" alt="用例截图" src="{escape(job["evidence"] + "/" + shot)}">'
+                        for shot in job['shots'])
+        log = (f'<details><summary>pytest 日志</summary><pre>{escape(job["log"])}</pre></details>'
+               if job['log'] else '')
+        cards.append(
+            f'<article class="case {state}"><div class="head"><span class="badge {state}">{label}</span>'
+            f'<strong>{escape(job["title"])}</strong><code class="key">{escape(job["case"])}</code></div>'
+            f'<p class="finding">{escape(job["finding"])}</p>'
+            f'<p class="facts">耗时 {escape(job["seconds"])} · 账号 {escape(job["account"])} · '
+            f'<a href="{escape(job["evidence"])}/">证据目录</a></p>{shots}{log}</article>')
+    def stat(name, label):
+        return f'<div class="stat {name}"><b>{stats.get(name, 0)}</b><span>{label}</span></div>'
+    page = ('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            f'<title>批次回归报告 · {batch[:8]}</title><style>{REPORT_CSS}</style></head><body><div class="wrap">'
+            '<div class="eyebrow">WEBUI / TEST RUN</div><h1>批次回归报告</h1>'
+            f'<p class="meta">批次 <code>{batch}</code> · Git <span class="rev">{escape(revision or "未固定")}</span>'
+            f' · 生成于 {datetime.now().strftime("%Y-%m-%d %H:%M")}</p>'
+            f'<div class="stats"><div class="stat total"><b>{len(jobs)}</b><span>用例</span></div>'
+            + stat('passed', '通过') + stat('failed', '失败') + stat('held', '阻塞') + '</div>'
+            + ''.join(cards) + '</div></body></html>')
     folder = root / 'runs' / batch
     name = 'report-' + uuid.uuid4().hex
     dump(folder / (name + '.json'), dict(batch=batch, counts=stats, jobs=jobs))
     target = folder / (name + '.html')
-    target.write_text(page + '</html>', encoding='utf8')
+    target.write_text(page, encoding='utf8')
     return dict(html=str(target), counts=stats)
 
 

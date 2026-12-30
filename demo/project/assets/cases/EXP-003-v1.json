@@ -1,0 +1,23 @@
+{
+  "case_id": "EXP-003",
+  "version": 1,
+  "title": "金额恰好 5000 元无需总监审批",
+  "expected": "规则是「超过 5000 元」才需审批，5000 元整不显示「需总监审批」",
+  "steps": [
+    "申请人填当前账号，金额 5000",
+    "点击提交报销单",
+    "核对列表中没有「需总监审批」标记"
+  ],
+  "source": "REQUIREMENTS.md",
+  "input": "5000",
+  "amount": 5000,
+  "reason": "边界值 5000",
+  "valid": true,
+  "needs_director": false,
+  "pages": ["expense"],
+  "aw": ["expense"],
+  "flows": ["expense"],
+  "script": "check_submit",
+  "shared": ["expense-form"],
+  "exclusive": []
+}

@@ -1,0 +1,24 @@
+{
+  "case_id": "EXP-002",
+  "version": 1,
+  "title": "金额为 0 时应拒绝提交",
+  "expected": "提示「金额必须大于 0」，列表不新增记录",
+  "steps": [
+    "申请人填当前账号，金额 0",
+    "点击提交报销单",
+    "核对提示文案与列表数量"
+  ],
+  "source": "REQUIREMENTS.md",
+  "input": "0",
+  "amount": 0,
+  "reason": "边界校验",
+  "valid": false,
+  "expected_error": "金额必须大于 0",
+  "needs_director": false,
+  "pages": ["expense"],
+  "aw": ["expense"],
+  "flows": ["expense"],
+  "script": "check_submit",
+  "shared": ["expense-form"],
+  "exclusive": []
+}

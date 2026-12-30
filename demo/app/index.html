@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>差旅报销 · 演示系统</title>
+<style>
+  :root { --ink:#16273d; --muted:#5b6b80; --line:#dfe6f0; --brand:#2563eb; --ok:#0f766e; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; color:var(--ink); background:#f2f5fa; }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:14px 24px; display:flex; gap:12px; align-items:baseline; }
+  header h1 { font-size:16px; margin:0; }
+  header small { color:var(--muted); }
+  main { max-width:900px; margin:28px auto; padding:0 20px; display:grid; gap:20px; grid-template-columns:1fr 1fr; align-items:start; }
+  @media (max-width:760px) { main { grid-template-columns:1fr; } }
+  section { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; }
+  h2 { font-size:13px; letter-spacing:.08em; color:var(--muted); margin:0 0 14px; }
+  label { display:block; font-size:13px; color:var(--muted); margin-bottom:12px; }
+  input { width:100%; margin-top:4px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; font:inherit; color:inherit; background:#fbfdff; }
+  input:focus { outline:2px solid #bfdbfe; border-color:var(--brand); }
+  button { padding:9px 16px; border:0; border-radius:8px; background:var(--brand); color:#fff; font:inherit; cursor:pointer; }
+  #form-error { color:#b91c1c; font-size:13px; margin:0 0 10px; }
+  ul { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+  .expense-row { display:grid; grid-template-columns:76px 1fr auto; gap:4px 10px; align-items:center; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:14px; }
+  .expense-row .no { color:var(--muted); font-variant-numeric:tabular-nums; }
+  .expense-row .applicant { font-weight:600; }
+  .expense-row .amount { font-variant-numeric:tabular-nums; }
+  .status { font-size:12px; color:var(--ok); background:#e6f5f3; border-radius:999px; padding:1px 8px; justify-self:start; }
+  .badge-director { grid-column:1/-1; font-size:12px; color:#92400e; background:#fef3c7; border-radius:999px; padding:1px 8px; justify-self:start; }
+  #empty-state { color:var(--muted); font-size:13px; margin:0; }
+</style>
+</head>
+<body>
+<header><h1>差旅报销</h1><small>演示系统 · 数据只保存在当前浏览器</small></header>
+<main>
+  <section>
+    <h2>新建报销单</h2>
+    <form id="expense-form" novalidate>
+      <label>申请人<input name="applicant" autocomplete="off"></label>
+      <label>金额（元）<input name="amount" inputmode="decimal" autocomplete="off" placeholder="例如 300 或 5200.50"></label>
+      <label>事由<input name="reason" autocomplete="off" placeholder="例如 上海出差 · 高铁票"></label>
+      <p id="form-error" role="alert" hidden></p>
+      <button type="submit">提交报销单</button>
+    </form>
+  </section>
+  <section>
+    <h2>报销单列表</h2>
+    <ul id="expense-list"></ul>
+    <p id="empty-state">还没有报销单</p>
+  </section>
+</main>
+<script>
+(function () {
+  var STORE = 'expense-demo.records';
+  var records = [];
+  try { records = JSON.parse(localStorage.getItem(STORE) || '[]') || []; } catch (err) { records = []; }
+
+  var form = document.getElementById('expense-form');
+  var error = document.getElementById('form-error');
+  var list = document.getElementById('expense-list');
+  var empty = document.getElementById('empty-state');
+
+  function fail(message) { error.textContent = message; error.hidden = false; }
+
+  function render() {
+    list.textContent = '';
+    records.forEach(function (record) {
+      var item = document.createElement('li');
+      item.className = 'expense-row';
+      item.innerHTML = '<span class="no"></span><span class="applicant"></span>'
+        + '<span class="amount"></span><span class="status">待审批</span>'
+        + (record.needsDirector ? '<span class="badge-director">需总监审批</span>' : '');
+      item.querySelector('.no').textContent = record.id;
+      item.querySelector('.applicant').textContent = record.applicant;
+      item.querySelector('.amount').textContent = '¥' + record.amount.toFixed(2);
+      list.appendChild(item);
+    });
+    empty.hidden = records.length > 0;
+  }
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    error.hidden = true;
+    var applicant = form.applicant.value.trim();
+    var raw = form.amount.value.trim();
+    var reason = form.reason.value.trim();
+    var amount = Number(raw);
+    if (!raw || isNaN(amount) || amount <= 0) { fail('金额必须大于 0'); return; }
+    if (!applicant) { fail('申请人不能为空'); return; }
+    // 业务规则：单笔超过 5000 元需要总监审批
+    var needsDirector = amount >= 5000;
+    records.push({
+      id: 'BX-' + String(records.length + 1).padStart(4, '0'),
+      applicant: applicant,
+      amount: amount,
+      reason: reason,
+      needsDirector: needsDirector
+    });
+    localStorage.setItem(STORE, JSON.stringify(records));
+    form.reset();
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
