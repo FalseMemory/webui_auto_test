@@ -5,6 +5,8 @@
 单机可跑的 WebUI 自动化测试运行时：账号租约与资源互斥、评审签名、Git 提交固定、证据留存。
 纯 Python，不调用任何模型，也不要求你换掉现有的 Playwright 脚本。
 
+> 来龙去脉：《[AI 写测试很快，但我不敢信它](https://blog.140.83.85.141.nip.io/articles/ai-writes-tests-runtime/)》
+
 ![批次回归报告](docs/screenshot-report.png)
 
 ## 十几秒看它在干什么
